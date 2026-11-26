@@ -7,12 +7,15 @@ on:
     branches:
       - main
 
+permissions:
+  contents: read
+
 jobs:
   build:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Checkout repository
+      - name: Checkout
         uses: actions/checkout@v4
 
       - name: Setup Flutter
@@ -20,26 +23,41 @@ jobs:
         with:
           channel: stable
 
-      - name: Extract project
+      - name: Extract VEDORO
         run: |
+          mkdir -p source
           unzip -q VEDORO-source.zip -d source
           PUBSPEC=$(find source -name pubspec.yaml -print -quit)
           if [ -z "$PUBSPEC" ]; then
-            echo "pubspec.yaml not found"
+            echo "ERROR: pubspec.yaml not found"
             exit 1
           fi
           PROJECT_DIR=$(dirname "$PUBSPEC")
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
 
-      - name: Build APK
+      - name: Recreate modern Android project
+        run: |
+          cd "$PROJECT_DIR"
+          rm -rf android
+          flutter create \
+            --platforms=android \
+            --org com.vedoro \
+            --project-name vedoro \
+            .
+
+      - name: Get dependencies
         run: |
           cd "$PROJECT_DIR"
           flutter pub get
-          flutter build apk --release
-          echo "APK_PATH=$PROJECT_DIR/build/app/outputs/flutter-apk/app-release.apk" >> "$GITHUB_ENV"
 
-      - name: Upload APK
+      - name: Build release APK
+        run: |
+          cd "$PROJECT_DIR"
+          flutter build apk --release
+
+      - name: Upload VEDORO APK
         uses: actions/upload-artifact@v4
         with:
           name: VEDORO-APK
-          path: ${{ env.APK_PATH }}
+          path: ${{ env.PROJECT_DIR }}/build/app/outputs/flutter-apk/app-release.apk
+          if-no-files-found: error
